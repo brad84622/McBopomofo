@@ -65,7 +65,7 @@ class McBopomofoInputMethodController: IMKInputController {
         super.init(server: server, delegate: delegate, client: inputClient)
         keyHandler.delegate = self
     }
-
+    
     override func menu() -> NSMenu! {
         let menu = NSMenu(title: "Input Method Menu")
 
@@ -217,6 +217,16 @@ class McBopomofoInputMethodController: IMKInputController {
         return Int(events.rawValue)
     }
 
+    private func clearComposition(client: Any!) {
+        state = InputState.Empty()
+
+        (client as? IMKTextInput)?.setMarkedText(
+            "",
+            selectionRange: NSRange(location: 0, length: 0),
+            replacementRange: NSRange(location: NSNotFound, length: NSNotFound)
+        )
+    }
+    
     override func handle(_ maybeEvent: NSEvent!, client: Any!) -> Bool {
         // nil may be passed, applefeedback://FB11472618
         guard let event = maybeEvent else {
@@ -224,20 +234,13 @@ class McBopomofoInputMethodController: IMKInputController {
             return false
         }
 
+     
         if event.type == .flagsChanged {
-            if state is InputState.Empty {
-                return false
+            if !(state is InputState.Empty) {
+                clearComposition(client: client)
+                return true
             }
-            // Handle key up events during active input state.
-            //
-            // This prevents double-space from affecting the current input.
-            // While macOS may normally insert a period on double space, this
-            // should be suppressed when there is an active composing buffer or
-            // candidate window.
-            return true
-        }
 
-        if event.type == .flagsChanged {
             let functionKeyKeyboardLayoutID = Preferences.functionKeyboardLayout
             let basisKeyboardLayoutID = Preferences.basisKeyboardLayout
 
@@ -247,6 +250,7 @@ class McBopomofoInputMethodController: IMKInputController {
 
             let includeShift = Preferences.functionKeyKeyboardLayoutOverrideIncludeShiftKey
             let notShift = NSEvent.ModifierFlags(rawValue: ~(NSEvent.ModifierFlags.shift.rawValue))
+
             if event.modifierFlags.contains(notShift)
                 || (event.modifierFlags.contains(.shift) && includeShift)
             {
@@ -254,6 +258,7 @@ class McBopomofoInputMethodController: IMKInputController {
                     withKeyboardNamed: functionKeyKeyboardLayoutID)
                 return false
             }
+
             (client as? IMKTextInput)?.overrideKeyboard(withKeyboardNamed: basisKeyboardLayoutID)
             return false
         }
