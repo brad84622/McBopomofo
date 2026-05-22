@@ -216,16 +216,6 @@ class McBopomofoInputMethodController: IMKInputController {
         let events: NSEvent.EventTypeMask = [.keyDown, .keyUp, .flagsChanged]
         return Int(events.rawValue)
     }
-
-    private func clearComposition(client: Any!) {
-        state = InputState.Empty()
-
-        (client as? IMKTextInput)?.setMarkedText(
-            "",
-            selectionRange: NSRange(location: 0, length: 0),
-            replacementRange: NSRange(location: NSNotFound, length: NSNotFound)
-        )
-    }
     
     override func handle(_ maybeEvent: NSEvent!, client: Any!) -> Bool {
         // nil may be passed, applefeedback://FB11472618
@@ -237,7 +227,7 @@ class McBopomofoInputMethodController: IMKInputController {
      
         if event.type == .flagsChanged {
             if !(state is InputState.Empty) {
-                clearComposition(client: client)
+                commitComposition(client)
                 return true
             }
 
