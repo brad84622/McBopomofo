@@ -708,6 +708,23 @@ TEST(ReadingGridTest, OverrideResetTest) {
             (std::vector<std::string>{"年終", "槳襟"}));
 }
 
+TEST(ReadingGridTest, CandidatesEndingAtCursor) {
+  std::string sampleData(kSampleData);
+  sampleData += "ㄋㄧㄢˊㄓㄨㄥ 年終 -9.0\n";
+  sampleData += "ㄓㄨㄥㄐㄧㄤˇ 終講 -9.0\n";
+
+  ReadingGrid grid(std::make_shared<SimpleLM>(sampleData.c_str()));
+  grid.setReadingSeparator("");
+  grid.insertReading("ㄋㄧㄢˊ");
+  grid.insertReading("ㄓㄨㄥ");
+  grid.insertReading("ㄐㄧㄤˇ");
+
+  auto candidates = grid.candidatesEndingAt(2);
+  ASSERT_TRUE(Contains(candidates, "年終"));
+  ASSERT_TRUE(Contains(candidates, "中"));
+  ASSERT_FALSE(Contains(candidates, "終講"));
+}
+
 TEST(ReadingGridTest, DisambiguateCandidates) {
   std::string sampleData(kSampleData);
   sampleData += R"(

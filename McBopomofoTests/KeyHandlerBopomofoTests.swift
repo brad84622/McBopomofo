@@ -1221,6 +1221,101 @@ class KeyHandlerBopomofoTests: XCTestCase {
         Preferences.associatedPhrasesEnabled = associatedPhrasesEnabled
     }
 
+    func testCandidateAtBeginningKeepsComposingBuffer() {
+        let selectPhraseAfterCursorAsCandidate = Preferences.selectPhraseAfterCursorAsCandidate
+        let associatedPhrasesEnabled = Preferences.associatedPhrasesEnabled
+        Preferences.selectPhraseAfterCursorAsCandidate = false
+        Preferences.associatedPhrasesEnabled = false
+        defer {
+            Preferences.selectPhraseAfterCursorAsCandidate = selectPhraseAfterCursorAsCandidate
+            Preferences.associatedPhrasesEnabled = associatedPhrasesEnabled
+        }
+
+        var state: InputState = InputState.Empty()
+        for key in Array("su3cl3").map(String.init) {
+            let input = KeyHandlerInput(
+                inputText: key, keyCode: 0, charCode: charCode(key), flags: [],
+                isVerticalMode: false)
+            handler.handle(input: input, state: state) { state = $0 } errorCallback: {}
+        }
+
+        let left = KeyHandlerInput(
+            inputText: " ", keyCode: KeyCode.left.rawValue, charCode: 0, flags: [],
+            isVerticalMode: false)
+        handler.handle(input: left, state: state) { state = $0 } errorCallback: {}
+        handler.handle(input: left, state: state) { state = $0 } errorCallback: {}
+
+        var errorCalled = false
+        let down = KeyHandlerInput(
+            inputText: " ", keyCode: KeyCode.down.rawValue, charCode: 0, flags: [],
+            isVerticalMode: false)
+        handler.handle(input: down, state: state) { state = $0 } errorCallback: {
+            errorCalled = true
+        }
+
+        XCTAssertTrue(errorCalled)
+        XCTAssertTrue(state is InputState.Inputting, "\(state)")
+        if let inputting = state as? InputState.Inputting {
+            XCTAssertEqual(inputting.composingBuffer, "你好")
+            XCTAssertEqual(inputting.cursorIndex, 0)
+        }
+    }
+
+    func testMovingCandidateCursorBeforeBeginningKeepsCandidateState() {
+        let selectPhraseAfterCursorAsCandidate = Preferences.selectPhraseAfterCursorAsCandidate
+        let associatedPhrasesEnabled = Preferences.associatedPhrasesEnabled
+        let movingCursorKey = Preferences.allowMovingCursorWhenChoosingCandidates
+        Preferences.selectPhraseAfterCursorAsCandidate = false
+        Preferences.associatedPhrasesEnabled = false
+        Preferences.allowMovingCursorWhenChoosingCandidates = .useJK
+        defer {
+            Preferences.selectPhraseAfterCursorAsCandidate = selectPhraseAfterCursorAsCandidate
+            Preferences.associatedPhrasesEnabled = associatedPhrasesEnabled
+            Preferences.allowMovingCursorWhenChoosingCandidates = movingCursorKey
+        }
+
+        var state: InputState = InputState.Empty()
+        for key in Array("su3cl3").map(String.init) {
+            let input = KeyHandlerInput(
+                inputText: key, keyCode: 0, charCode: charCode(key), flags: [],
+                isVerticalMode: false)
+            handler.handle(input: input, state: state) { state = $0 } errorCallback: {}
+        }
+
+        let left = KeyHandlerInput(
+            inputText: " ", keyCode: KeyCode.left.rawValue, charCode: 0, flags: [],
+            isVerticalMode: false)
+        handler.handle(input: left, state: state) { state = $0 } errorCallback: {}
+
+        let down = KeyHandlerInput(
+            inputText: " ", keyCode: KeyCode.down.rawValue, charCode: 0, flags: [],
+            isVerticalMode: false)
+        handler.handle(input: down, state: state) { state = $0 } errorCallback: {}
+
+        guard let choosing = state as? InputState.ChoosingCandidate else {
+            XCTFail("Expected candidate state, got \(state)")
+            return
+        }
+        let candidates = choosing.candidates
+
+        var errorCalled = false
+        let moveBeforeBeginning = KeyHandlerInput(
+            inputText: "j", keyCode: 0, charCode: charCode("j"), flags: [],
+            isVerticalMode: false)
+        handler.handle(input: moveBeforeBeginning, state: state) { state = $0 } errorCallback: {
+            errorCalled = true
+        }
+
+        XCTAssertTrue(errorCalled)
+        XCTAssertEqual(handler.cursorIndex, 1)
+        XCTAssertTrue(state is InputState.ChoosingCandidate, "\(state)")
+        if let choosing = state as? InputState.ChoosingCandidate {
+            XCTAssertEqual(choosing.composingBuffer, "你好")
+            XCTAssertEqual(choosing.cursorIndex, 1)
+            XCTAssertEqual(choosing.candidates.map(\.value), candidates.map(\.value))
+        }
+    }
+
     func testCandidateWithSpace() {
         let enabled = Preferences.chooseCandidateUsingSpace
         let selectPhraseAfterCursorAsCandidate = Preferences.selectPhraseAfterCursorAsCandidate

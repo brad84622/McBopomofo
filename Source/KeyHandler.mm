@@ -621,6 +621,11 @@ InputMode InputModePlainBopomofo = @"org.openvanilla.inputmethod.McBopomofo.Plai
             _grid->setCursor(originalCursorIndex - 1);
         }
         InputStateChoosingCandidate *choosingCandidates = [self _buildCandidateStateFromInputtingState:(InputStateInputting *)[self buildInputtingState] useVerticalMode:input.useVerticalMode];
+        if (choosingCandidates.candidates.count == 0) {
+            errorCallback();
+            stateCallback([self buildInputtingState]);
+            return YES;
+        }
         choosingCandidates.originalCursorIndex = originalCursorIndex;
         stateCallback(choosingCandidates);
         return YES;
@@ -1474,6 +1479,7 @@ InputMode InputModePlainBopomofo = @"org.openvanilla.inputmethod.McBopomofo.Plai
     }
 
     if ([state isKindOfClass:[InputStateChoosingCandidate class]] && (isCursorMovingLeft || isCursorMovingRight)) {
+        size_t originalCursor = _grid->cursor();
         if (isCursorMovingLeft) {
             size_t cursor = _grid->cursor();
             if (cursor > 0) {
@@ -1494,6 +1500,12 @@ InputMode InputModePlainBopomofo = @"org.openvanilla.inputmethod.McBopomofo.Plai
             }
         }
         InputState *newState = [self _buildCandidateStateFromInputtingState:(InputStateInputting *)[self buildInputtingState] useVerticalMode:[(InputStateChoosingCandidate *)state useVerticalMode]];
+        if (((InputStateChoosingCandidate *)newState).candidates.count == 0) {
+            _grid->setCursor(originalCursor);
+            errorCallback();
+            stateCallback(state);
+            return YES;
+        }
         stateCallback(newState);
         return YES;
     }
@@ -2489,7 +2501,9 @@ InputMode InputModePlainBopomofo = @"org.openvanilla.inputmethod.McBopomofo.Plai
 
 - (InputStateChoosingCandidate *)_buildCandidateStateFromInputtingState:(InputStateInputting *)inputting useVerticalMode:(BOOL)useVerticalMode
 {
-    auto candidates = _grid->candidatesAt(self.actualCandidateCursorIndex);
+    auto candidates = Preferences.selectPhraseAfterCursorAsCandidate
+        ? _grid->candidatesAt(self.actualCandidateCursorIndex)
+        : _grid->candidatesEndingAt(_grid->cursor());
 
     std::unordered_map<std::string, size_t> valueCountMap;
     for (const auto& c : candidates) {

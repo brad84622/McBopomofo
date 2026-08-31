@@ -195,6 +195,10 @@ class ReadingGrid {
   // not have to care about this boundary condition.
   std::vector<Candidate> candidatesAt(size_t loc);
 
+  // Returns candidates whose readings end exactly at loc. Here loc is a cursor
+  // position between readings, in the range [0, readings().size()].
+  std::vector<Candidate> candidatesEndingAt(size_t loc);
+
   // Adds weight to the node with the unigram that has the designated candidate
   // value and applies the desired override type, essentially resulting in user
   // override. An overridden node would influence the grid walk to favor walking
